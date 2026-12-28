@@ -79,9 +79,14 @@ job="$(PYTHONPATH="$ROOT/tools/cloud/agent" python3 -m mvcloud submit --control 
 echo "t8: job $job"
 
 # ---- The container: one shard, no GPU
+# Run as the caller, so that the outputs are theirs. A rootless daemon maps the
+# container's root to the caller, and any other uid to one without access to
+# the mounts.
+RUN_USER="$(id -u):$(id -g)"
+if [[ "$(docker info -f '{{.SecurityOptions}}')" == *name=rootless* ]] ; then RUN_USER=0:0 ; fi
 t0="$(date +%s)"
 ret=0
-docker run --rm --name "t8-$$" --memory 24g --cpus 6 --user "$(id -u):$(id -g)" \
+docker run --rm --name "t8-$$" --memory 24g --cpus 6 --user "$RUN_USER" \
     -e HOME=/cache/home -e CUDA_VISIBLE_DEVICES= \
     -v "$OUT:$OUT" -v "$CACHE:/cache" -v "$OUT/work:/work" \
     "$IMAGE" --control "fs://$OUT/root" --once > "$OUT/agent.log" 2>&1 || ret=$?

@@ -6,7 +6,8 @@
 # Build with tools/cloud/docker/build-image.sh (the context is `git archive`
 # of a commit, so no build directories or caches end up in the image).
 # CMake fetches HyperPose and stdtensor at configure time, so the builder
-# needs network access. Run (needs nvidia-container-toolkit for the GPU):
+# needs network access. Run (needs nvidia-container-toolkit for the GPU; see
+# tools/cloud/README.md for rootless Docker):
 #
 #   docker run --gpus all --memory 24g -v mvcloud-cache:/cache \
 #       -v /data/root:/data/root mvcloud:<tag> --control fs:///data/root --drain

@@ -178,6 +178,19 @@ docker run --gpus all --memory 24g -v mvcloud-cache:/cache -v /data/root:/data/r
     mvcloud:dev --control fs:///data/root --drain
 ```
 
+Root and rootless Docker both work, with the same commands. Under rootless
+Docker the container's root is the user who runs it, so what it writes to a
+mounted directory is theirs. Do not pass `--user` with your own uid there: it
+maps to a uid that cannot reach your mounts (`t8_container.sh` picks the right
+one). `--gpus` needs nvidia-container-toolkit and, under rootless Docker, this
+setup from NVIDIA's install guide (not tried here):
+
+```
+nvidia-ctk runtime configure --runtime=docker --config=$HOME/.config/docker/daemon.json
+systemctl --user restart docker
+sudo nvidia-ctk config --set nvidia-container-cli.no-cgroups --in-place
+```
+
 Two stages: the builder creates the micromamba env with TensorRT
 (`setup-env.sh --with-tensorrt`, builder resources for `TRT_SMS`) and builds
 `multiview-cli` with HyperPose for `CUDA_ARCHS`; CMake fetches HyperPose and
@@ -199,14 +212,15 @@ not niced and not under `capped`, so `build-image.sh` passes
 as here) applies it to every `RUN` step, BuildKit does not. Without a GPU (no
 nvidia-container-toolkit here), a 20-frame 007 loc shard with replayed
 poses and `use_slic_cuda_if_available` false runs in 29.5 s and its
-envelope equals the GPU-built reference byte for byte. A fresh `/cache`
+envelope equals the GPU-built reference byte for byte; under rootless Docker
+it takes 27.1 s and gives the same bytes. A fresh `/cache`
 first regenerates the 12 undistortion maps of 007 (~2.5 min on 6 CPUs).
 The HyperPose path in the container is untested. Of the ONNX models only
 `openpose-thin` can still be downloaded by `download-hyperpose-models.sh`;
 put the others (the default is `openpose-coco`) in the `/cache/hyperpose/models`
-volume or set `HYPERPOSE_MODELS_ARCHIVE`. Docker on this machine cannot
-bind-mount paths under `/home`, which is why T8 copies its inputs under
-`$TMPDIR`.
+volume or set `HYPERPOSE_MODELS_ARCHIVE`. T8 copies its inputs under
+`$TMPDIR`, since some Docker daemons cannot see `/home` (both kinds can on
+this machine).
 
 ## 2. The shard contract
 
